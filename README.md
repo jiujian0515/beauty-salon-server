@@ -416,6 +416,7 @@ CREATE TABLE audit_log (
 | POST | /admin/schedules/batch-delete | 批量删除排班（有预约占用的跳过并返回原因） | 后台账号 |
 | GET | /admin/schedules/{id}/slots | 排班窗口内的时段库存 | 后台账号 |
 | GET | /admin/calendar | 日历视图（默认今天起 7 天，最多 62 天） | 后台账号 |
+| GET | /admin/dashboard | 今日概览仪表盘（预约、待支付、待服务、完成、取消、收入与时段库存） | STAFF/ADMIN |
 | GET | /admin/slots | 时段库存分页（resourceId/日期/status 过滤） | 后台账号 |
 | POST | /admin/slots/{id}/lock | 锁定时段 | 后台账号 |
 | POST | /admin/slots/{id}/unlock | 释放时段 | 后台账号 |
