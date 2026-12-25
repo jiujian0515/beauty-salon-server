@@ -423,6 +423,7 @@ CREATE TABLE audit_log (
 | GET | /admin/reservations/{id} | 核销单详情（仅限本商户） | STAFF/ADMIN |
 | GET | /admin/deposit-transactions | 定金流水分页查询（status、keyword、startDate、endDate、page、size） | ADMIN |
 | GET | /admin/deposit-transactions/{id} | 定金流水详情（仅限本商户） | ADMIN |
+| GET | /admin/audit-logs | 审计日志分页查询（action、actorId、targetType、targetId、startDate、endDate、page、size；只读且仅限本商户） | ADMIN |
 | GET | /admin/reservations/customers | 代客创建时按手机号/姓名搜索顾客（keyword，最多 20 条） | STAFF/ADMIN |
 | GET | /admin/reservations/service-items | 代客创建时列出当前商户全部上架服务项目（keyword 可选） | STAFF/ADMIN |
 | POST | /admin/reservations | 员工/管理员代客创建预约（按顾客手机号定位） | STAFF/ADMIN |
@@ -432,6 +433,7 @@ CREATE TABLE audit_log (
 - 核销接口入参为 `{"verifyCode":"123456"}`，不依赖预约 id。
 - 定金流水查询仅限 ADMIN，按交易创建日期筛选；`keyword` 匹配支付订单号、平台交易号、预约单号、顾客手机号/昵称。返回分页流水和关联预约/顾客/服务信息，所有查询自动限定当前商户。
 - 定金流水 `status` 可筛选 `PENDING` / `SUCCESS` / `FAILED` / `EXPIRED` / `REFUNDED`；金额字段为整数分。详情接口按流水 id 查询，其他商户的流水按不存在处理。
+- 审计日志查询仅限 ADMIN，所有结果自动限定当前商户，按创建时间倒序返回；日期范围包含 `startDate` 和 `endDate` 当天。`action` 与 `targetType` 按忽略大小写的精确值筛选，日志只提供查询，不提供修改或删除接口。
 
 ## 8. 核心模块实现要点
 
