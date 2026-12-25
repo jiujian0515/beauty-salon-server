@@ -1,6 +1,8 @@
 package com.beautysalon.controller;
 
 import com.beautysalon.common.Result;
+import com.beautysalon.model.dto.CustomerChangePasswordRequest;
+import com.beautysalon.model.dto.CustomerForgotPasswordRequest;
 import com.beautysalon.model.dto.CustomerInfoResponse;
 import com.beautysalon.model.dto.CustomerRegisterRequest;
 import com.beautysalon.model.dto.LoginRequest;
@@ -22,6 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
  *   <tr><th>方法</th><th>路径</th><th>作用</th><th>是否需登录</th></tr>
  *   <tr><td>POST</td><td>/api/v1/customer/auth/sms-code</td><td>发送注册短信验证码</td><td>否</td></tr>
  *   <tr><td>POST</td><td>/api/v1/customer/auth/register</td><td>短信验证码注册（成功即返回 token）</td><td>否</td></tr>
+ *   <tr><td>POST</td><td>/api/v1/customer/auth/forgot-password/sms-code</td><td>发送密码重置验证码</td><td>否</td></tr>
+ *   <tr><td>POST</td><td>/api/v1/customer/auth/forgot-password</td><td>验证短信并重置密码</td><td>否</td></tr>
+ *   <tr><td>POST</td><td>/api/v1/customer/auth/change-password</td><td>验证当前密码并修改密码</td><td>是</td></tr>
  *   <tr><td>POST</td><td>/api/v1/customer/auth/login</td><td>手机号 + 密码登录</td><td>否</td></tr>
  *   <tr><td>POST</td><td>/api/v1/customer/auth/wechat/login</td><td>微信手机号快速登录</td><td>否</td></tr>
  *   <tr><td>POST</td><td>/api/v1/customer/auth/logout</td><td>登出</td><td>是</td></tr>
@@ -44,6 +49,28 @@ public class CustomerAuthController {
     @PostMapping("/sms-code")
     public Result<Void> sendRegisterSmsCode(@Valid @RequestBody SmsCodeRequest request) {
         customerAuthService.sendRegisterSmsCode(request.getPhone());
+        return Result.ok();
+    }
+
+    /** 发送忘记密码短信验证码（不存在的手机号也返回成功，避免泄露账号信息） */
+    @PostMapping("/forgot-password/sms-code")
+    public Result<Void> sendPasswordResetSmsCode(@Valid @RequestBody SmsCodeRequest request) {
+        customerAuthService.sendPasswordResetSmsCode(request.getPhone());
+        return Result.ok();
+    }
+
+    /** 使用短信验证码重置顾客密码 */
+    @PostMapping("/forgot-password")
+    public Result<Void> resetPassword(@Valid @RequestBody CustomerForgotPasswordRequest request) {
+        customerAuthService.resetPasswordWithSmsCode(
+                request.getPhone(), request.getCode(), request.getNewPassword());
+        return Result.ok();
+    }
+
+    /** 修改当前登录顾客密码 */
+    @PostMapping("/change-password")
+    public Result<Void> changePassword(@Valid @RequestBody CustomerChangePasswordRequest request) {
+        customerAuthService.changePassword(request);
         return Result.ok();
     }
 

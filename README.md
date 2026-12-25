@@ -357,6 +357,9 @@ CREATE TABLE audit_log (
 |---|---|---|---|
 | POST | /customer/auth/sms-code | 发送顾客注册短信验证码（阿里云） | 否 |
 | POST | /customer/auth/register | 顾客自助注册（手机号+短信验证码+密码），注册即登录返回 token | 否 |
+| POST | /customer/auth/forgot-password/sms-code | 发送忘记密码短信验证码 | 否 |
+| POST | /customer/auth/forgot-password | 校验短信验证码并重置顾客密码 | 否 |
+| POST | /customer/auth/change-password | 校验当前密码并修改密码 | 顾客 |
 | POST | /customer/auth/login | 顾客手机号 + 密码登录 | 否 |
 | POST | /customer/auth/wechat/login | 微信手机号快速登录（loginCode + phoneCode，未注册自动创建账号） | 否 |
 | POST | /customer/auth/logout | 顾客退出 | 顾客 |
@@ -398,6 +401,32 @@ Content-Type: application/json
 请在阿里云开通 Dysmsapi 并创建审核通过的签名和模板，然后通过环境变量配置：`ALIYUN_SMS_ACCESS_KEY_ID`、`ALIYUN_SMS_ACCESS_KEY_SECRET`、`ALIYUN_SMS_SIGN_NAME`、`ALIYUN_SMS_TEMPLATE_CODE`。`ALIYUN_SMS_REGION_ID` 可选，默认为 `cn-hangzhou`。不要将 AccessKey 提交到仓库；未完成配置时发送接口会失败，不会在开发环境回显验证码。
 
 本地 `dev` 环境默认启用短信本地模式：发送验证码接口直接成功但不发短信，注册时接受任意 6 位数字验证码。`prod` 环境不启用该模式，必须使用真实阿里云短信验证码。
+
+忘记密码流程先请求 `POST /api/v1/customer/auth/forgot-password/sms-code`，请求体与注册发码相同（`{ "phone": "13900000001" }`），再提交重置请求：
+
+```http
+POST /api/v1/customer/auth/forgot-password
+Content-Type: application/json
+
+{
+  "phone": "13900000001",
+  "code": "123456",
+  "newPassword": "new-secret"
+}
+```
+
+密码重置验证码与注册验证码用途隔离，校验成功后一次性失效；生产环境对未注册手机号也返回发码成功，但不会实际发送短信。`dev` 本地模式接受任意 6 位验证码。密码重置成功后使用新密码登录，不会自动登录。
+
+已登录顾客修改密码需提交当前密码和新密码，接口 `POST /api/v1/customer/auth/change-password`：
+
+```json
+{
+  "currentPassword": "old-secret",
+  "newPassword": "new-secret"
+}
+```
+
+当前密码校验成功后新密码以 BCrypt 保存。微信快捷登录创建的无密码账号请使用忘记密码流程先设置密码。
 
 `GET /customer/profile` 响应示例：
 

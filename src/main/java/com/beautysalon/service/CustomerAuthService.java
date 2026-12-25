@@ -1,6 +1,7 @@
 package com.beautysalon.service;
 
 import com.beautysalon.model.dto.CustomerInfoResponse;
+import com.beautysalon.model.dto.CustomerChangePasswordRequest;
 import com.beautysalon.model.dto.CustomerRegisterRequest;
 import com.beautysalon.model.dto.LoginRequest;
 import com.beautysalon.model.dto.LoginResponse;
@@ -16,6 +17,15 @@ public interface CustomerAuthService {
 
     /** 发送顾客注册短信验证码 */
     void sendRegisterSmsCode(String phone);
+
+    /** 发送忘记密码短信验证码 */
+    void sendPasswordResetSmsCode(String phone);
+
+    /** 使用短信验证码重置顾客密码 */
+    void resetPasswordWithSmsCode(String phone, String code, String newPassword);
+
+    /** 修改当前登录顾客的密码 */
+    void changePassword(CustomerChangePasswordRequest request);
 
     /** 顾客自助注册（注册成功后直接返回 token，等于自动登录） */
     LoginResponse register(CustomerRegisterRequest request);

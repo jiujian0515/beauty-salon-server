@@ -24,6 +24,8 @@ import java.time.ZoneId;
 @Service
 public class SmsVerificationServiceImpl implements SmsVerificationService {
 
+    private static final String REGISTER_PURPOSE = "REGISTER";
+    private static final String PASSWORD_RESET_PURPOSE = "PASSWORD_RESET";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int CODE_TTL_MINUTES = 5;
     private static final int SEND_COOLDOWN_SECONDS = 60;
@@ -52,24 +54,37 @@ public class SmsVerificationServiceImpl implements SmsVerificationService {
     @Override
     @Transactional
     public void sendRegisterCode(String phone) {
+        sendCode(phone, REGISTER_PURPOSE, true);
+    }
+
+    @Override
+    @Transactional
+    public void sendPasswordResetCode(String phone) {
+        sendCode(phone, PASSWORD_RESET_PURPOSE, false);
+    }
+
+    private void sendCode(String phone, String purpose, boolean forNewAccount) {
         if (aliyunSmsProperties.isLocalMode()) {
             return;
         }
 
         Long exists = customerMapper.selectCount(new LambdaQueryWrapper<Customer>()
                 .eq(Customer::getPhone, phone));
-        if (exists != null && exists > 0) {
+        if (forNewAccount && exists != null && exists > 0) {
             throw new BusinessException(ErrorCode.DUPLICATE_DATA, "该手机号已被注册");
+        }
+        if (!forNewAccount && (exists == null || exists == 0)) {
+            return;
         }
 
         LocalDate today = LocalDate.now(BUSINESS_ZONE);
         jdbcTemplate.update("""
                 INSERT IGNORE INTO sms_verification_code
-                    (phone, daily_date, daily_count, failed_attempts, used)
-                VALUES (?, ?, 0, 0, 1)
-                """, phone, today);
+                    (phone, purpose, daily_date, daily_count, failed_attempts, used)
+                VALUES (?, ?, ?, 0, 0, 1)
+                """, phone, purpose, today);
 
-        CodeState state = lockCodeState(phone);
+        CodeState state = lockCodeState(phone, purpose);
         LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
 
         if (state.lastSentAt() != null
@@ -87,14 +102,15 @@ public class SmsVerificationServiceImpl implements SmsVerificationService {
                 UPDATE sms_verification_code
                    SET code_hash = ?, expires_at = ?, last_sent_at = ?, daily_date = ?,
                        daily_count = ?, failed_attempts = 0, used = 0
-                 WHERE phone = ?
+                 WHERE phone = ? AND purpose = ?
                 """,
                 passwordEncoder.encode(code),
                 Timestamp.valueOf(now.plusMinutes(CODE_TTL_MINUTES)),
                 Timestamp.valueOf(now),
                 today,
                 dailyCount + 1,
-                phone);
+                phone,
+                purpose);
 
         aliyunSmsClient.sendVerificationCode(phone, code);
     }
@@ -102,11 +118,21 @@ public class SmsVerificationServiceImpl implements SmsVerificationService {
     @Override
     @Transactional(noRollbackFor = BusinessException.class)
     public void verifyRegisterCode(String phone, String code) {
+        verifyCode(phone, code, REGISTER_PURPOSE);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = BusinessException.class)
+    public void verifyPasswordResetCode(String phone, String code) {
+        verifyCode(phone, code, PASSWORD_RESET_PURPOSE);
+    }
+
+    private void verifyCode(String phone, String code, String purpose) {
         if (aliyunSmsProperties.isLocalMode()) {
             return;
         }
 
-        CodeState state = lockCodeState(phone);
+        CodeState state = lockCodeState(phone, purpose);
         LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
         if (state == null || state.codeHash() == null || state.used()
                 || state.expiresAt() == null || !state.expiresAt().isAfter(now)
@@ -118,29 +144,29 @@ public class SmsVerificationServiceImpl implements SmsVerificationService {
             jdbcTemplate.update("""
                     UPDATE sms_verification_code
                        SET failed_attempts = failed_attempts + 1
-                     WHERE phone = ?
-                    """, phone);
+                     WHERE phone = ? AND purpose = ?
+                    """, phone, purpose);
             jdbcTemplate.update("""
                     UPDATE sms_verification_code
                        SET used = 1
-                     WHERE phone = ? AND failed_attempts >= ?
-                    """, phone, MAX_VERIFY_ATTEMPTS);
+                     WHERE phone = ? AND purpose = ? AND failed_attempts >= ?
+                    """, phone, purpose, MAX_VERIFY_ATTEMPTS);
             throw invalidCode();
         }
 
         jdbcTemplate.update("""
                 UPDATE sms_verification_code
                    SET used = 1, code_hash = NULL
-                 WHERE phone = ?
-                """, phone);
+                 WHERE phone = ? AND purpose = ?
+                """, phone, purpose);
     }
 
-    private CodeState lockCodeState(String phone) {
+    private CodeState lockCodeState(String phone, String purpose) {
         return jdbcTemplate.query("""
                         SELECT code_hash, expires_at, last_sent_at, daily_date,
                                daily_count, failed_attempts, used
                           FROM sms_verification_code
-                         WHERE phone = ?
+                         WHERE phone = ? AND purpose = ?
                          FOR UPDATE
                         """,
                 resultSet -> resultSet.next()
@@ -154,7 +180,7 @@ public class SmsVerificationServiceImpl implements SmsVerificationService {
                                 resultSet.getInt("failed_attempts"),
                                 resultSet.getBoolean("used"))
                         : null,
-                phone);
+                phone, purpose);
     }
 
     private LocalDateTime toLocalDateTime(Timestamp timestamp) {

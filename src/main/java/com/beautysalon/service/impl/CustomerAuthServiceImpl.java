@@ -10,6 +10,7 @@ import com.beautysalon.config.WechatProperties;
 import com.beautysalon.integration.wechat.WechatApiException;
 import com.beautysalon.integration.wechat.WechatMiniProgramClient;
 import com.beautysalon.mapper.CustomerMapper;
+import com.beautysalon.model.dto.CustomerChangePasswordRequest;
 import com.beautysalon.model.dto.CustomerInfoResponse;
 import com.beautysalon.model.dto.CustomerRegisterRequest;
 import com.beautysalon.model.dto.LoginRequest;
@@ -65,6 +66,38 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
     @Override
     public void sendRegisterSmsCode(String phone) {
         smsVerificationService.sendRegisterCode(phone);
+    }
+
+    @Override
+    public void sendPasswordResetSmsCode(String phone) {
+        smsVerificationService.sendPasswordResetCode(phone);
+    }
+
+    @Override
+    public void resetPasswordWithSmsCode(String phone, String code, String newPassword) {
+        smsVerificationService.verifyPasswordResetCode(phone, code);
+
+        Customer customer = customerMapper.selectOne(
+                new LambdaQueryWrapper<Customer>().eq(Customer::getPhone, phone)
+        );
+        if (customer == null) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "手机号或验证码错误");
+        }
+
+        customer.setPasswordHash(passwordEncoder.encode(newPassword));
+        customerMapper.updateById(customer);
+    }
+
+    @Override
+    public void changePassword(CustomerChangePasswordRequest request) {
+        Customer customer = customerContext.currentCustomer();
+        if (!StringUtils.hasText(customer.getPasswordHash())
+                || !passwordEncoder.matches(request.getCurrentPassword(), customer.getPasswordHash())) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "当前密码不正确，请通过忘记密码设置密码");
+        }
+
+        customer.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        customerMapper.updateById(customer);
     }
 
     /**
