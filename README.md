@@ -355,7 +355,8 @@ CREATE TABLE audit_log (
 
 | 方法 | 路径 | 说明 | 鉴权 |
 |---|---|---|---|
-| POST | /customer/auth/register | 顾客自助注册（手机号+密码），注册即登录返回 token | 否 |
+| POST | /customer/auth/sms-code | 发送顾客注册短信验证码（阿里云） | 否 |
+| POST | /customer/auth/register | 顾客自助注册（手机号+短信验证码+密码），注册即登录返回 token | 否 |
 | POST | /customer/auth/login | 顾客手机号 + 密码登录 | 否 |
 | POST | /customer/auth/wechat/login | 微信手机号快速登录（loginCode + phoneCode，未注册自动创建账号） | 否 |
 | POST | /customer/auth/logout | 顾客退出 | 顾客 |
@@ -371,6 +372,32 @@ CREATE TABLE audit_log (
 | POST | /reservations/{id}/cancel | 取消预约 | 顾客 |
 
 - 核销码 `verifyCode` 在创建预约时生成（6 位数字，商户内唯一），仅当状态为 `CONFIRMED`/`COMPLETED` 时返回给顾客；普通预约需支付成功后才可见。
+
+注册短信验证码：
+
+```http
+POST /api/v1/customer/auth/sms-code
+Content-Type: application/json
+
+{ "phone": "13900000001" }
+```
+
+成功时返回统一 `Result`（`data` 为 `null`）。验证码有效期 5 分钟，每个手机号 60 秒内只能发送一次、每天最多 10 次；单个验证码最多校验 5 次，注册校验成功后立即失效。验证码使用 BCrypt 哈希存储，不会在接口响应或日志中返回。阿里云短信模板参数名需为 `code`。
+
+注册请求必须包含验证码：
+
+```json
+{
+  "phone": "13900000001",
+  "code": "123456",
+  "password": "secret123",
+  "nickname": "小美"
+}
+```
+
+请在阿里云开通 Dysmsapi 并创建审核通过的签名和模板，然后通过环境变量配置：`ALIYUN_SMS_ACCESS_KEY_ID`、`ALIYUN_SMS_ACCESS_KEY_SECRET`、`ALIYUN_SMS_SIGN_NAME`、`ALIYUN_SMS_TEMPLATE_CODE`。`ALIYUN_SMS_REGION_ID` 可选，默认为 `cn-hangzhou`。不要将 AccessKey 提交到仓库；未完成配置时发送接口会失败，不会在开发环境回显验证码。
+
+本地 `dev` 环境默认启用短信本地模式：发送验证码接口直接成功但不发短信，注册时接受任意 6 位数字验证码。`prod` 环境不启用该模式，必须使用真实阿里云短信验证码。
 
 `GET /customer/profile` 响应示例：
 

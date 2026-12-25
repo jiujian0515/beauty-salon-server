@@ -5,6 +5,7 @@ import com.beautysalon.model.dto.CustomerInfoResponse;
 import com.beautysalon.model.dto.CustomerRegisterRequest;
 import com.beautysalon.model.dto.LoginRequest;
 import com.beautysalon.model.dto.LoginResponse;
+import com.beautysalon.model.dto.SmsCodeRequest;
 import com.beautysalon.model.dto.WechatPhoneLoginRequest;
 import com.beautysalon.service.CustomerAuthService;
 import jakarta.validation.Valid;
@@ -19,7 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <table border="1">
  *   <tr><th>方法</th><th>路径</th><th>作用</th><th>是否需登录</th></tr>
- *   <tr><td>POST</td><td>/api/v1/customer/auth/register</td><td>自助注册（成功即返回 token）</td><td>否</td></tr>
+ *   <tr><td>POST</td><td>/api/v1/customer/auth/sms-code</td><td>发送注册短信验证码</td><td>否</td></tr>
+ *   <tr><td>POST</td><td>/api/v1/customer/auth/register</td><td>短信验证码注册（成功即返回 token）</td><td>否</td></tr>
  *   <tr><td>POST</td><td>/api/v1/customer/auth/login</td><td>手机号 + 密码登录</td><td>否</td></tr>
  *   <tr><td>POST</td><td>/api/v1/customer/auth/wechat/login</td><td>微信手机号快速登录</td><td>否</td></tr>
  *   <tr><td>POST</td><td>/api/v1/customer/auth/logout</td><td>登出</td><td>是</td></tr>
@@ -36,6 +38,13 @@ public class CustomerAuthController {
 
     public CustomerAuthController(CustomerAuthService customerAuthService) {
         this.customerAuthService = customerAuthService;
+    }
+
+    /** 发送顾客注册短信验证码（无需登录） */
+    @PostMapping("/sms-code")
+    public Result<Void> sendRegisterSmsCode(@Valid @RequestBody SmsCodeRequest request) {
+        customerAuthService.sendRegisterSmsCode(request.getPhone());
+        return Result.ok();
     }
 
     /** 顾客自助注册（已在 SaTokenConfig 中放行，无需登录） */

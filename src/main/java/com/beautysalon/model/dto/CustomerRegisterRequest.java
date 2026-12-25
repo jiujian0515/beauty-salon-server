@@ -10,7 +10,7 @@ import lombok.Data;
  *
  * <pre>
  * POST /api/v1/customer/auth/register
- * { "phone": "13900000001", "password": "123456", "nickname": "小美" }
+ * { "phone": "13900000001", "code": "123456", "password": "123456", "nickname": "小美" }
  * </pre>
  */
 @Data
@@ -20,6 +20,11 @@ public class CustomerRegisterRequest {
     @NotBlank(message = "手机号不能为空")
     @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
     private String phone;
+
+    /** 注册短信验证码 */
+    @NotBlank(message = "短信验证码不能为空")
+    @Pattern(regexp = "^\\d{6}$", message = "短信验证码格式不正确")
+    private String code;
 
     /** 登录密码 */
     @NotBlank(message = "密码不能为空")

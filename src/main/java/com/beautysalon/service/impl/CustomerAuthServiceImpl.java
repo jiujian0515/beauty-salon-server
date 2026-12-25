@@ -18,6 +18,7 @@ import com.beautysalon.model.dto.WechatPhoneLoginRequest;
 import com.beautysalon.model.entity.Customer;
 import com.beautysalon.service.CustomerAuthService;
 import com.beautysalon.service.CustomerService;
+import com.beautysalon.service.SmsVerificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,19 +44,27 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
     private final PasswordEncoder passwordEncoder;
     private final WechatMiniProgramClient wechatClient;
     private final WechatProperties wechatProperties;
+    private final SmsVerificationService smsVerificationService;
 
     public CustomerAuthServiceImpl(CustomerMapper customerMapper,
                                    CustomerService customerService,
                                    CustomerContext customerContext,
                                    PasswordEncoder passwordEncoder,
                                    WechatMiniProgramClient wechatClient,
-                                   WechatProperties wechatProperties) {
+                                   WechatProperties wechatProperties,
+                                   SmsVerificationService smsVerificationService) {
         this.customerMapper = customerMapper;
         this.customerService = customerService;
         this.customerContext = customerContext;
         this.passwordEncoder = passwordEncoder;
         this.wechatClient = wechatClient;
         this.wechatProperties = wechatProperties;
+        this.smsVerificationService = smsVerificationService;
+    }
+
+    @Override
+    public void sendRegisterSmsCode(String phone) {
+        smsVerificationService.sendRegisterCode(phone);
     }
 
     /**
@@ -66,6 +75,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
      */
     @Override
     public LoginResponse register(CustomerRegisterRequest request) {
+        smsVerificationService.verifyRegisterCode(request.getPhone(), request.getCode());
         Customer customer = customerService.createAccount(
                 request.getPhone(),
                 request.getPassword(),

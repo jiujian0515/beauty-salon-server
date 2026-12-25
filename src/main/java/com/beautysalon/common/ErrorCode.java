@@ -27,6 +27,8 @@ public enum ErrorCode {
     CANCEL_TOO_LATE(40903, "距离服务开始不足 24 小时，不可取消"),
     DUPLICATE_DATA(40904, "数据已存在"),
     IN_USE(40905, "数据已被使用，无法删除"),
+    RATE_LIMITED(42901, "请求过于频繁"),
+    SMS_SEND_FAILED(50201, "短信发送失败，请稍后重试"),
     SYSTEM_ERROR(50000, "系统异常");
 
     /** 错误码 */

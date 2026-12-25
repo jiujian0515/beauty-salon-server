@@ -14,6 +14,9 @@ import com.beautysalon.model.dto.WechatPhoneLoginRequest;
  */
 public interface CustomerAuthService {
 
+    /** 发送顾客注册短信验证码 */
+    void sendRegisterSmsCode(String phone);
+
     /** 顾客自助注册（注册成功后直接返回 token，等于自动登录） */
     LoginResponse register(CustomerRegisterRequest request);
 

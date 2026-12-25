@@ -118,6 +118,18 @@
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
 
+        <!-- 阿里云短信服务（Dysmsapi） -->
+        <dependency>
+            <groupId>com.aliyun</groupId>
+            <artifactId>aliyun-java-sdk-dysmsapi</artifactId>
+            <version>2.2.1</version>
+        </dependency>
+        <dependency>
+            <groupId>com.aliyun</groupId>
+            <artifactId>aliyun-java-sdk-core</artifactId>
+            <version>4.7.3</version>
+        </dependency>
+
         <!--
           Lombok：编译期自动生成 getter/setter/构造器等样板代码
           让实体类不用手写一大堆 get/set 方法
