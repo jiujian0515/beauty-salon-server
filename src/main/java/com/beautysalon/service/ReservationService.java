@@ -1,15 +1,19 @@
 package com.beautysalon.service;
 
 import com.beautysalon.common.PageResult;
+import com.beautysalon.model.dto.ReservationAdminCreateRequest;
 import com.beautysalon.model.dto.ReservationAdminResponse;
 import com.beautysalon.model.dto.ReservationCancelResponse;
 import com.beautysalon.model.dto.ReservationCreateRequest;
 import com.beautysalon.model.dto.ReservationCreateResponse;
+import com.beautysalon.model.dto.ReservationCustomerOption;
 import com.beautysalon.model.dto.ReservationResponse;
+import com.beautysalon.model.dto.ReservationServiceItemOption;
 import com.beautysalon.model.dto.ReservationVerifyRequest;
 import com.beautysalon.model.dto.ReservationVerifyResponse;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 预约服务
@@ -22,6 +26,27 @@ public interface ReservationService {
      * <p>普通预约生成待支付预约单与定金流水；疗程预约免定金，直接确认。</p>
      */
     ReservationCreateResponse create(ReservationCreateRequest request);
+
+    /**
+     * 后台员工/管理员为顾客创建预约
+     */
+    ReservationCreateResponse createForCustomer(ReservationAdminCreateRequest request);
+
+    /**
+     * 代客创建预约时按手机号或姓名搜索顾客
+     *
+     * <p>关键字为空时返回最近注册的顾客；最多返回 20 条。</p>
+     *
+     * @param keyword 手机号或姓名关键字（可为空）
+     */
+    List<ReservationCustomerOption> searchCustomers(String keyword);
+
+    /**
+     * 代客创建预约时列出当前商户全部上架服务项目
+     *
+     * @param keyword 可选，按服务名称模糊匹配
+     */
+    List<ReservationServiceItemOption> searchServiceItems(String keyword);
 
     /**
      * 顾客分页查询自己的预约

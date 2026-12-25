@@ -14,11 +14,14 @@ import com.beautysalon.mapper.ReservationMapper;
 import com.beautysalon.mapper.ResourceMapper;
 import com.beautysalon.mapper.ServiceItemMapper;
 import com.beautysalon.mapper.SlotInventoryMapper;
+import com.beautysalon.model.dto.ReservationAdminCreateRequest;
 import com.beautysalon.model.dto.ReservationAdminResponse;
 import com.beautysalon.model.dto.ReservationCancelResponse;
 import com.beautysalon.model.dto.ReservationCreateRequest;
 import com.beautysalon.model.dto.ReservationCreateResponse;
+import com.beautysalon.model.dto.ReservationCustomerOption;
 import com.beautysalon.model.dto.ReservationResponse;
+import com.beautysalon.model.dto.ReservationServiceItemOption;
 import com.beautysalon.model.dto.ReservationVerifyRequest;
 import com.beautysalon.model.dto.ReservationVerifyResponse;
 import com.beautysalon.model.entity.AuditLog;
@@ -57,6 +60,7 @@ public class ReservationServiceImpl implements ReservationService {
     private static final int SERVICE_ON = 1;
     private static final int SLOT_SELLABLE = 1;
     private static final int RESOURCE_ENABLED = 1;
+    private static final int CUSTOMER_SEARCH_LIMIT = 20;
 
     private static final String STATUS_PENDING_PAYMENT = "PENDING_PAYMENT";
     private static final String STATUS_CONFIRMED = "CONFIRMED";
@@ -70,6 +74,7 @@ public class ReservationServiceImpl implements ReservationService {
     private static final String TX_REFUNDED = "REFUNDED";
     private static final String CHANNEL_MOCK = "MOCK";
     private static final String ACTION_CANCEL_RESERVATION = "CANCEL_RESERVATION";
+    private static final String ACTION_CREATE_RESERVATION = "CREATE_RESERVATION";
     private static final String ACTION_VERIFY_RESERVATION = "VERIFY_RESERVATION";
     private static final String TARGET_RESERVATION = "RESERVATION";
 
@@ -124,18 +129,85 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional
     public ReservationCreateResponse create(ReservationCreateRequest request) {
         Customer customer = customerContext.currentCustomer();
-        boolean course = Boolean.TRUE.equals(request.getIsCourse());
+        return createReservation(request.getServiceItemId(), request.getSlotId(),
+                request.getIsCourse(), customer, null);
+    }
 
-        ServiceItem serviceItem = serviceItemMapper.selectById(request.getServiceItemId());
+    @Override
+    @Transactional
+    public ReservationCreateResponse createForCustomer(ReservationAdminCreateRequest request) {
+        long merchantId = loginContext.merchantId();
+        Customer customer = customerMapper.selectOne(new LambdaQueryWrapper<Customer>()
+                .eq(Customer::getPhone, request.getCustomerPhone().trim()));
+        if (customer == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "顾客不存在");
+        }
+        if (customer.getStatus() == null || customer.getStatus() != 1) {
+            throw new BusinessException(ErrorCode.NO_PERMISSION, "顾客账号已禁用，无法预约");
+        }
+
+        ReservationCreateResponse response = createReservation(
+                request.getServiceItemId(), request.getSlotId(),
+                request.getIsCourse(), customer, merchantId);
+        writeCreateAuditLog(merchantId, loginContext.userId(), response.getReservationId(),
+                customer.getId(), Boolean.TRUE.equals(request.getIsCourse()));
+        return response;
+    }
+
+    @Override
+    public List<ReservationCustomerOption> searchCustomers(String keyword) {
+        LambdaQueryWrapper<Customer> wrapper = new LambdaQueryWrapper<>();
+        if (StringUtils.hasText(keyword)) {
+            String kw = keyword.trim();
+            wrapper.and(w -> w.like(Customer::getPhone, kw)
+                    .or().like(Customer::getNickname, kw));
+        }
+        wrapper.orderByDesc(Customer::getId);
+        Page<Customer> result = customerMapper.selectPage(
+                new Page<>(1, CUSTOMER_SEARCH_LIMIT, false), wrapper);
+        return result.getRecords().stream()
+                .map(ReservationCustomerOption::of)
+                .toList();
+    }
+
+    @Override
+    public List<ReservationServiceItemOption> searchServiceItems(String keyword) {
+        long merchantId = loginContext.merchantId();
+        LambdaQueryWrapper<ServiceItem> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ServiceItem::getMerchantId, merchantId)
+                .eq(ServiceItem::getStatus, SERVICE_ON);
+        if (StringUtils.hasText(keyword)) {
+            wrapper.like(ServiceItem::getName, keyword.trim());
+        }
+        wrapper.orderByDesc(ServiceItem::getId);
+        return serviceItemMapper.selectList(wrapper).stream()
+                .map(ReservationServiceItemOption::of)
+                .toList();
+    }
+
+    private ReservationCreateResponse createReservation(Long serviceItemId, Long slotId,
+                                                        Boolean isCourse,
+                                                        Customer customer,
+                                                        Long requiredMerchantId) {
+        boolean course = Boolean.TRUE.equals(isCourse);
+        ServiceItem serviceItem = serviceItemMapper.selectById(serviceItemId);
         if (serviceItem == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "服务项目不存在");
+        }
+        if (requiredMerchantId != null
+                && !Objects.equals(serviceItem.getMerchantId(), requiredMerchantId)) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "服务项目不存在");
         }
         if (!Objects.equals(serviceItem.getStatus(), SERVICE_ON)) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "服务项目已下架");
         }
 
-        SlotInventory slot = slotInventoryMapper.selectById(request.getSlotId());
+        SlotInventory slot = slotInventoryMapper.selectById(slotId);
         if (slot == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "时段不存在");
+        }
+        if (requiredMerchantId != null
+                && !Objects.equals(slot.getMerchantId(), requiredMerchantId)) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "时段不存在");
         }
         if (!Objects.equals(slot.getStatus(), SLOT_SELLABLE)) {
@@ -561,6 +633,18 @@ public class ReservationServiceImpl implements ReservationService {
         auditLog.setTargetType(TARGET_RESERVATION);
         auditLog.setTargetId(reservation.getId());
         auditLog.setDetail("商户核销预约，verifyCode=" + reservation.getVerifyCode());
+        auditLogMapper.insert(auditLog);
+    }
+
+    private void writeCreateAuditLog(long merchantId, long operatorId, Long reservationId,
+                                     Long customerId, boolean course) {
+        AuditLog auditLog = new AuditLog();
+        auditLog.setMerchantId(merchantId);
+        auditLog.setActorId(operatorId);
+        auditLog.setAction(ACTION_CREATE_RESERVATION);
+        auditLog.setTargetType(TARGET_RESERVATION);
+        auditLog.setTargetId(reservationId);
+        auditLog.setDetail("后台代客创建预约，customerId=" + customerId + ", isCourse=" + course);
         auditLogMapper.insert(auditLog);
     }
 

@@ -421,6 +421,9 @@ CREATE TABLE audit_log (
 | POST | /admin/slots/{id}/unlock | 释放时段 | 后台账号 |
 | GET | /admin/reservations | 核销单列表（status、verifyCode、keyword、startDate、endDate、page、size） | STAFF/ADMIN |
 | GET | /admin/reservations/{id} | 核销单详情（仅限本商户） | STAFF/ADMIN |
+| GET | /admin/reservations/customers | 代客创建时按手机号/姓名搜索顾客（keyword，最多 20 条） | STAFF/ADMIN |
+| GET | /admin/reservations/service-items | 代客创建时列出当前商户全部上架服务项目（keyword 可选） | STAFF/ADMIN |
+| POST | /admin/reservations | 员工/管理员代客创建预约（按顾客手机号定位） | STAFF/ADMIN |
 | POST | /admin/reservations/verify | 凭核销码核销：CONFIRMED → COMPLETED | STAFF/ADMIN |
 
 - `keyword` 同时匹配预约单号、核销码、顾客手机号/昵称；`startDate`/`endDate` 按预约时间过滤。
@@ -732,7 +735,23 @@ C. 其它状态 → 40902
 
 - `GET /api/v1/admin/reservations`：核销单分页查询，参数 `page`/`size`/`status`/`verifyCode`/`keyword`/`startDate`/`endDate`；`keyword` 匹配预约单号、核销码、顾客手机号/昵称。
 - `GET /api/v1/admin/reservations/{id}`：核销单详情，跨商户访问返回 `40401`。
+- `GET /api/v1/admin/reservations/customers`：代客创建预约时按手机号或姓名（`keyword`）模糊搜索顾客，关键字为空返回最近注册的顾客，最多 20 条，仅返回 `customerId`/`phone`/`nickname`/`status`；供 STAFF/ADMIN 下拉选择，避免直接开放仅管理员可用的 `/admin/customers`。
+- `GET /api/v1/admin/reservations/service-items`：代客创建预约时列出当前商户全部上架服务项目（不分页，`keyword` 可按名称模糊筛选），返回 `serviceItemId`/`name`/`category`/`durationMinutes`/`priceCents`/`depositCents`；供 STAFF/ADMIN 下拉选择，避免仅管理员可用且分页截断的 `/admin/service-items`。
+- `POST /api/v1/admin/reservations`：员工/管理员按顾客手机号代客创建预约；顾客必须已注册且启用，服务项目和时段必须属于当前商户。普通预约仍按服务配置生成定金与待支付流水；疗程预约免定金并直接确认。后台发起人写入 `CREATE_RESERVATION` 审计日志。
 - `POST /api/v1/admin/reservations/verify`：凭核销码核销。
+
+请求示例：
+
+```json
+{
+  "customerPhone": "13800138000",
+  "serviceItemId": 1,
+  "slotId": 1,
+  "isCourse": false
+}
+```
+
+响应结构与 `POST /api/v1/reservations` 相同；普通预约返回待支付状态和支付参数，疗程预约返回已确认状态及核销码。
 
 请求：
 
